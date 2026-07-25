@@ -167,7 +167,7 @@
                             <tr>
                                 <th>Nome</th>
                                 <th>Tipo</th>
-                                <th>Saldo Actual</th>
+                                <th>Saldo Atual</th>
                                 <th>Saldo Projetado</th>
                                 <th>Limite Total</th>
                                 <th>Fechamento / Venc.</th>
@@ -226,7 +226,7 @@
             <div class="view-section" id="view-compras">
                 <div class="panel-card">
                     <div class="panel-header">
-                        <span class="panel-title">📦 Compras Event-Driven (Importadas do Widget)</span>
+                        <span class="panel-title">📦 Compras Event-Driven (Importadas do Widget compras3)</span>
                     </div>
                     <table>
                         <thead>
@@ -234,6 +234,7 @@
                                 <th>Item</th>
                                 <th>Área</th>
                                 <th>Natureza</th>
+                                <th>Pagamento</th>
                                 <th>Valor</th>
                                 <th>Status Compra</th>
                                 <th>Status Financeiro</th>
@@ -326,7 +327,7 @@
         </div>
     </div>
 
-    <!-- Firebase SDK v10 (Mesmo projeto do widget de compras) -->
+    <!-- Firebase SDK v10 (Conectado ao mesmo projeto do compras3) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -347,11 +348,10 @@
         // Estado do Sistema
         let comprasData = [];
         let contasData = [];
-        let parcelamentosData = [];
         let lancamentosData = [];
         let reservasData = [];
 
-        // Contas Padrão se estiver vazio
+        // Contas Padrão
         const defaultContas = [
             { id: "amex", nome: "Amex", tipo: "Cartão", saldoActual: 0, limite: 15000, fechamento: 20, vencimento: 27 },
             { id: "nubank", nome: "Nubank", tipo: "Cartão / Conta", saldoActual: 2450, limite: 8000, fechamento: 5, vencimento: 12 },
@@ -361,14 +361,12 @@
 
         // Sincronização em Tempo Real (Firebase Event-Driven)
         function initRealtimeSync() {
-            // Escuta a coleção de compras importada do Widget
             onSnapshot(collection(db, "compras_governo"), (snapshot) => {
                 comprasData = [];
                 snapshot.forEach(docSnap => comprasData.push({ id: docSnap.id, ...docSnap.data() }));
                 processEngine();
             });
 
-            // Escuta as contas
             onSnapshot(collection(db, "fin_contas"), (snapshot) => {
                 contasData = [];
                 if(snapshot.empty) {
@@ -379,7 +377,6 @@
                 processEngine();
             });
 
-            // Escuta parcelamentos e lançamentos
             onSnapshot(collection(db, "fin_lancamentos"), (snapshot) => {
                 lancamentosData = [];
                 snapshot.forEach(docSnap => lancamentosData.push({ id: docSnap.id, ...docSnap.data() }));
@@ -393,7 +390,7 @@
             });
         }
 
-        // MOTOR CENTRAL DE CÁLCULO & PROCESSAMENTO AUTOMÁTICO
+        // MOTOR CENTRAL DE CÁLCULO
         function processEngine() {
             renderContas();
             renderComprasImportadas();
@@ -406,7 +403,6 @@
             populateModalAccounts();
         }
 
-        // RENDERIZAÇÃO DAS TELAS
         function renderContas() {
             const tbody = document.getElementById('tblContasBody');
             tbody.innerHTML = contasData.map(c => `
@@ -429,6 +425,7 @@
                     <td><strong>${c.nome}</strong></td>
                     <td>${c.area}</td>
                     <td><span class="badge bg-purple">${c.natureza || 'Consumível'}</span></td>
+                    <td><span class="badge bg-blue">${c.pagamento || 'Pix'}</span></td>
                     <td>R$ ${(c.valor || 0).toFixed(2)}</td>
                     <td><span class="badge bg-amber">${c.status}</span></td>
                     <td>${c.finStatus || '<span class="badge bg-blue">Pendente Conciliação</span>'}</td>
@@ -526,10 +523,13 @@
             select.innerHTML = contasData.map(c => `<option value="${c.nome}">${c.nome}</option>`).join('');
         }
 
-        // INTERATIVIDADE E EVENTOS
+        // CONCILIAÇÃO INTELIGENTE DA COMPRA IMPORTADA
         window.conciliarCompra = async function(id) {
             const comp = comprasData.find(c => c.id === id);
             if(!comp) return;
+
+            // Pega automaticamente o meio de pagamento que você colocou na compra
+            const contaAuto = comp.pagamento || 'Amex';
 
             const newLanc = {
                 id: 'lanc_' + Date.now(),
@@ -537,14 +537,14 @@
                 desc: comp.nome,
                 valor: comp.valor,
                 tipo: 'Saída',
-                conta: 'Amex',
+                conta: contaAuto,
                 parcelas: 1,
                 data: new Date().toISOString().split('T')[0]
             };
 
             await setDoc(doc(db, "fin_lancamentos", newLanc.id), newLanc);
             await setDoc(doc(db, "compras_governo", comp.id), { finStatus: '✅ Conciliado' }, { merge: true });
-            alert(`Compra "${comp.nome}" convertida em evento financeiro com sucesso!`);
+            alert(`Evento financeiro criado para "${comp.nome}" no cartão/conta ${contaAuto}!`);
         };
 
         // Navegação de Telas (Sidebar Tabs)
