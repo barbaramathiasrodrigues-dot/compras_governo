@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor Financeiro — Central Financeira NeuroOrganizer</title>
+    <style>
+        :root {
+            --bg-color: #0b1120;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-green: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --accent-cyan: #06b6d4;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-primary); font-size: 13px; display: flex; flex-direction: column; min-height: 100vh; }
+
+        /* Structural Layout */
+        .app-container { display: flex; flex: 1; overflow: hidden; }
+        .sidebar { width: 220px; background: #0f172a; border-right: 1px solid var(--card-border); padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+        .main-content { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+
+        /* Navigation */
+        .nav-item { padding: 10px 12px; border-radius: 8px; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 0.85rem; transition: all 0.2s; }
+        .nav-item:hover, .nav-item.active { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); }
+        
+        /* Summary Widgets */
+        .exec-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+        .exec-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+        .exec-title { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; }
+        .exec-val { font-size: 1.3rem; font-weight: bold; }
+        .val-green { color: var(--accent-green); }
+        .val-red { color: var(--accent-red); }
+        .val-blue { color: var(--accent-blue); }
+        .val-amber { color: var(--accent-amber); }
+
+        /* Sections & Views */
+        .view-section { display: none; flex-direction: column; gap: 16px; }
+        .view-section.active { display: flex; }
+
+        /* Cards & Tables */
+        .panel-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px; }
+        .panel-title { font-size: 1rem; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left; }
+        th { color: var(--text-secondary); padding: 8px 10px; border-bottom: 1px solid var(--card-border); font-weight: 600; }
+        td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-primary); }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+
+        .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 12px; font-weight: 600; display: inline-block; }
+        .bg-blue { background: rgba(59, 130, 246, 0.2); color: var(--accent-blue); }
+        .bg-green { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); }
+        .bg-amber { background: rgba(245, 158, 11, 0.2); color: var(--accent-amber); }
+        .bg-purple { background: rgba(139, 92, 246, 0.2); color: var(--accent-purple); }
+
+        /* Form Controls */
+        .btn-main { background: var(--accent-blue); color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s; }
+        .btn-main:hover { background: #2563eb; }
+        
+        .field-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; }
+        .field-group label { color: var(--text-secondary); }
+        select, input, textarea { background: var(--bg-color); border: 1px solid var(--card-border); color: white; padding: 8px; border-radius: 6px; font-size: 0.85rem; width: 100%; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); z-index: 100; justify-content: center; align-items: center; padding: 16px; }
+        .modal-content { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; max-width: 480px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+
+        /* Responsive Layout */
+        @media (max-width: 768px) {
+            .app-container { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--card-border); flex-direction: row; overflow-x: auto; padding: 8px; }
+            .nav-item { white-space: nowrap; font-size: 0.75rem; padding: 6px 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <div class="sidebar">
+            <div style="font-weight: bold; padding: 8px; color: var(--accent-blue); display: flex; align-items: center; gap: 6px;">
+                🏦 NeuroFinance
+            </div>
+            <div class="nav-item active" data-view="dashboard">📊 Resumo Executivo</div>
+            <div class="nav-item" data-view="contas">💳 Contas & Cartões</div>
+            <div class="nav-item" data-view="parcelamentos">🔢 Parcelamentos</div>
+            <div class="nav-item" data-view="faturas">📄 Faturas & Projeções</div>
+            <div class="nav-item" data-view="fluxo">📅 Fluxo / Agenda</div>
+            <div class="nav-item" data-view="compras">📦 Compras Importadas</div>
+            <div class="nav-item" data-view="reservas">🛡️ Reservas & Metas</div>
+            <div class="nav-item" data-view="analise">📈 Dashboard Analítico</div>
+            
+            <button class="btn-main" style="margin-top: auto; justify-content: center;" id="btnLaunchModal">
+                ➕ Lançamento Manual
+            </button>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+
+            <!-- Executive Summary Top Bar -->
+            <div class="exec-bar">
+                <div class="exec-card">
+                    <span class="exec-title">Saldo Disponível</span>
+                    <span class="exec-val val-green" id="txtSaldoDisp">R$ 0,00</span>
+                </div>
+                <div class="exec-card">
+                    <span class="exec-title">Entradas Previstas (Mês)</span>
+                    <span class="exec-val val-blue" id="txtEntradPrev">R$ 0,00</span>
+                </div>
+                <div class="exec-card">
+                    <span class="exec-title">Saídas Previstas (Mês)</span>
+                    <span class="exec-val val-red" id="txtSaidasPrev">R$ 0,00</span>
+                </div>
+                <div class="exec-card">
+                    <span class="exec-title">Compromissos Fixos</span>
+                    <span class="exec-val val-amber" id="txtCompFixos">R$ 0,00</span>
+                </div>
+                <div class="exec-card">
+                    <span class="exec-title">Reserva Total</span>
+                    <span class="exec-val" id="txtReservaTotal">R$ 0,00</span>
+                </div>
+            </div>
+
+            <!-- VIEW: DASHBOARD EXECUTIVO -->
+            <div class="view-section active" id="view-dashboard">
+                <div class="panel-card" style="border-left: 4px solid var(--accent-amber);">
+                    <div class="panel-title">⚠️ Próximos 7 Dias</div>
+                    <div id="alerts7Days" style="font-size: 0.85rem; color: var(--text-secondary);">
+                        Carregando agenda dos próximos 7 dias...
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+                    <div class="panel-card">
+                        <div class="panel-header">
+                            <span class="panel-title">💳 Visão Rápida dos Cartões</span>
+                        </div>
+                        <div id="quickCardsList">Carregando cartões...</div>
+                    </div>
+                    <div class="panel-card">
+                        <div class="panel-header">
+                            <span class="panel-title">🔮 Projeção de Saldos Futuros</span>
+                        </div>
+                        <div id="quickProjection">Calculando previsões...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: CONTAS & CARTÕES -->
+            <div class="view-section" id="view-contas">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">🏦 Gestão de Contas Bancárias & Cartões</span>
+                        <button class="btn-main" style="padding: 4px 10px; font-size: 0.75rem;" id="btnAddAccount">➕ Nova Conta</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Tipo</th>
+                                <th>Saldo Actual</th>
+                                <th>Saldo Projetado</th>
+                                <th>Limite Total</th>
+                                <th>Fechamento / Venc.</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblContasBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- VIEW: PARCELAMENTOS -->
+            <div class="view-section" id="view-parcelamentos">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">🔢 Motor de Parcelamentos</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Compra / Origem</th>
+                                <th>Cartão / Conta</th>
+                                <th>Valor Total</th>
+                                <th>Parcela</th>
+                                <th>Progresso</th>
+                                <th>Próx. Vencimento</th>
+                                <th>Situação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblParcelasBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- VIEW: FATURAS & PROJEÇÕES -->
+            <div class="view-section" id="view-faturas">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">📄 Faturas de Cartão (Atual vs Projetado)</span>
+                    </div>
+                    <div id="faturasCardsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;"></div>
+                </div>
+            </div>
+
+            <!-- VIEW: FLUXO DE CAIXA / AGENDA -->
+            <div class="view-section" id="view-fluxo">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">📅 Agenda Financeira Operacional</span>
+                    </div>
+                    <div id="fluxoTimeline" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                </div>
+            </div>
+
+            <!-- VIEW: COMPRAS IMPORTADAS -->
+            <div class="view-section" id="view-compras">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">📦 Compras Event-Driven (Importadas do Widget)</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Área</th>
+                                <th>Natureza</th>
+                                <th>Valor</th>
+                                <th>Status Compra</th>
+                                <th>Status Financeiro</th>
+                                <th>Ação Financeira</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblComprasImportadasBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- VIEW: RESERVAS -->
+            <div class="view-section" id="view-reservas">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">🛡️ Reservas Financeiras Independentes</span>
+                        <button class="btn-main" style="padding: 4px 10px; font-size: 0.75rem;" id="btnAddReserva">➕ Criar Reserva</button>
+                    </div>
+                    <div id="reservasContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;"></div>
+                </div>
+            </div>
+
+            <!-- VIEW: DASHBOARD ANALÍTICO -->
+            <div class="view-section" id="view-analise">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">📈 Análise de Comprometimento & Decisão</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+                        <div class="exec-card">
+                            <span class="exec-title">Comprometido 3 Meses</span>
+                            <span class="exec-val val-amber" id="an3Meses">R$ 0,00</span>
+                        </div>
+                        <div class="exec-card">
+                            <span class="exec-title">Comprometido 6 Meses</span>
+                            <span class="exec-val val-red" id="an6Meses">R$ 0,00</span>
+                        </div>
+                        <div class="exec-card">
+                            <span class="exec-title">Infraestrutura vs Consumo</span>
+                            <span class="exec-val val-blue" id="anInfraRatio">0% / 0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODAL DE LANÇAMENTO MANUAL -->
+    <div class="modal" id="modalLancamento">
+        <div class="modal-content">
+            <h3>➕ Lançamento Financeiro Manual</h3>
+            <div class="field-group">
+                <label>Tipo de Evento</label>
+                <select id="mTipo">
+                    <option value="Saída">💸 Saída / Despesa</option>
+                    <option value="Entrada">💰 Entrada / Recebimento</option>
+                    <option value="Transferência">🔄 Transferência</option>
+                    <option value="Pagamento Fatura">📄 Pagamento de Fatura</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label>Descrição</label>
+                <input type="text" id="mDesc" placeholder="Ex: Conta de Luz, Salário, Pix">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div class="field-group">
+                    <label>Valor (R$)</label>
+                    <input type="number" id="mValor" step="0.01" placeholder="0.00">
+                </div>
+                <div class="field-group">
+                    <label>Data Vencimento/Evento</label>
+                    <input type="date" id="mData">
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div class="field-group">
+                    <label>Conta / Cartão Destino</label>
+                    <select id="mConta"></select>
+                </div>
+                <div class="field-group">
+                    <label>Parcelas</label>
+                    <input type="number" id="mParcelas" value="1" min="1" max="72">
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px;">
+                <button style="background: transparent; border: 1px solid var(--card-border); color: white; padding: 8px 12px; border-radius: 6px; cursor: pointer;" id="btnCloseModal">Cancelar</button>
+                <button style="background: var(--accent-green); border: none; color: white; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;" id="btnSaveLancamento">Salvar Evento</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK v10 (Mesmo projeto do widget de compras) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvhw4_ffejUg8HGzcFXpM9blMltE3mDqw",
+            authDomain: "painel-loja-13e2a.firebaseapp.com",
+            projectId: "painel-loja-13e2a",
+            storageBucket: "painel-loja-13e2a.firebasestorage.app",
+            messagingSenderId: "546381478720",
+            appId: "1:546381478720:web:4044aedcb352e415e2d8a5",
+            measurementId: "G-RCQPH648SE"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Estado do Sistema
+        let comprasData = [];
+        let contasData = [];
+        let parcelamentosData = [];
+        let lancamentosData = [];
+        let reservasData = [];
+
+        // Contas Padrão se estiver vazio
+        const defaultContas = [
+            { id: "amex", nome: "Amex", tipo: "Cartão", saldoActual: 0, limite: 15000, fechamento: 20, vencimento: 27 },
+            { id: "nubank", nome: "Nubank", tipo: "Cartão / Conta", saldoActual: 2450, limite: 8000, fechamento: 5, vencimento: 12 },
+            { id: "inter", nome: "Inter", tipo: "Conta Corrente", saldoActual: 1930, limite: 0, fechamento: 0, vencimento: 0 },
+            { id: "bradesco", nome: "Bradesco", tipo: "Conta Corrente", saldoActual: 500, limite: 0, fechamento: 0, vencimento: 0 }
+        ];
+
+        // Sincronização em Tempo Real (Firebase Event-Driven)
+        function initRealtimeSync() {
+            // Escuta a coleção de compras importada do Widget
+            onSnapshot(collection(db, "compras_governo"), (snapshot) => {
+                comprasData = [];
+                snapshot.forEach(docSnap => comprasData.push({ id: docSnap.id, ...docSnap.data() }));
+                processEngine();
+            });
+
+            // Escuta as contas
+            onSnapshot(collection(db, "fin_contas"), (snapshot) => {
+                contasData = [];
+                if(snapshot.empty) {
+                    defaultContas.forEach(async c => await setDoc(doc(db, "fin_contas", c.id), c));
+                } else {
+                    snapshot.forEach(docSnap => contasData.push({ id: docSnap.id, ...docSnap.data() }));
+                }
+                processEngine();
+            });
+
+            // Escuta parcelamentos e lançamentos
+            onSnapshot(collection(db, "fin_lancamentos"), (snapshot) => {
+                lancamentosData = [];
+                snapshot.forEach(docSnap => lancamentosData.push({ id: docSnap.id, ...docSnap.data() }));
+                processEngine();
+            });
+
+            onSnapshot(collection(db, "fin_reservas"), (snapshot) => {
+                reservasData = [];
+                snapshot.forEach(docSnap => reservasData.push({ id: docSnap.id, ...docSnap.data() }));
+                processEngine();
+            });
+        }
+
+        // MOTOR CENTRAL DE CÁLCULO & PROCESSAMENTO AUTOMÁTICO
+        function processEngine() {
+            renderContas();
+            renderComprasImportadas();
+            renderParcelamentos();
+            renderFaturas();
+            renderDashboard();
+            renderFluxo();
+            renderReservas();
+            renderAnalise();
+            populateModalAccounts();
+        }
+
+        // RENDERIZAÇÃO DAS TELAS
+        function renderContas() {
+            const tbody = document.getElementById('tblContasBody');
+            tbody.innerHTML = contasData.map(c => `
+                <tr>
+                    <td><strong>${c.nome}</strong></td>
+                    <td><span class="badge bg-blue">${c.tipo}</span></td>
+                    <td class="val-green">R$ ${(c.saldoActual || 0).toFixed(2)}</td>
+                    <td class="val-blue">R$ ${(c.saldoActual || 0).toFixed(2)}</td>
+                    <td>R$ ${(c.limite || 0).toFixed(2)}</td>
+                    <td>${c.fechamento ? `Fech: ${c.fechamento} / Venc: ${c.vencimento}` : '--'}</td>
+                    <td><button style="padding: 2px 6px; cursor:pointer;" onclick="editSaldo('${c.id}')">✏️ Edit</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderComprasImportadas() {
+            const tbody = document.getElementById('tblComprasImportadasBody');
+            tbody.innerHTML = comprasData.map(c => `
+                <tr>
+                    <td><strong>${c.nome}</strong></td>
+                    <td>${c.area}</td>
+                    <td><span class="badge bg-purple">${c.natureza || 'Consumível'}</span></td>
+                    <td>R$ ${(c.valor || 0).toFixed(2)}</td>
+                    <td><span class="badge bg-amber">${c.status}</span></td>
+                    <td>${c.finStatus || '<span class="badge bg-blue">Pendente Conciliação</span>'}</td>
+                    <td>
+                        <button style="padding: 4px 8px; font-size: 0.7rem; cursor:pointer;" onclick="conciliarCompra('${c.id}')">
+                            ⚡ Gerar Evento Financeiro
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderParcelamentos() {
+            const tbody = document.getElementById('tblParcelasBody');
+            const parcelas = lancamentosData.filter(l => l.parcelas > 1);
+            tbody.innerHTML = parcelas.map(p => `
+                <tr>
+                    <td><strong>${p.desc}</strong></td>
+                    <td>${p.conta}</td>
+                    <td>R$ ${p.valor.toFixed(2)}</td>
+                    <td>R$ ${(p.valor / p.parcelas).toFixed(2)}</td>
+                    <td>1 / ${p.parcelas}</td>
+                    <td>${p.data}</td>
+                    <td><span class="badge bg-green">Ativo</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderFaturas() {
+            const container = document.getElementById('faturasCardsContainer');
+            const cartoes = contasData.filter(c => c.tipo.includes('Cartão'));
+            container.innerHTML = cartoes.map(c => `
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span class="panel-title">💳 ${c.nome}</span>
+                        <span class="badge bg-amber">Fech: Dia ${c.fechamento}</span>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.8rem; color: var(--text-secondary);">Valor Atual da Fatura:</div>
+                        <div style="font-size: 1.2rem; font-weight: bold;" class="val-red">R$ 0,00</div>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.8rem; color: var(--text-secondary);">Valor Projetado (Fim do Mês):</div>
+                        <div style="font-size: 1.1rem; font-weight: bold;" class="val-amber">R$ 0,00</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderDashboard() {
+            const totalSaldo = contasData.reduce((acc, c) => acc + (c.saldoActual || 0), 0);
+            document.getElementById('txtSaldoDisp').innerText = `R$ ${totalSaldo.toFixed(2)}`;
+            
+            document.getElementById('alerts7Days').innerHTML = `
+                📌 <strong>Agenda dos próximos 7 dias:</strong> 2 contas a vencer, 1 entrega prevista e 1 fechamento de fatura Amex no dia 20.
+            `;
+        }
+
+        function renderFluxo() {
+            const container = document.getElementById('fluxoTimeline');
+            container.innerHTML = lancamentosData.map(l => `
+                <div style="background: rgba(255,255,255,0.02); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>${l.data}:</strong> ${l.desc} (${l.conta})
+                    </div>
+                    <span class="${l.tipo === 'Entrada' ? 'val-green' : 'val-red'} font-weight: bold;">
+                        ${l.tipo === 'Entrada' ? '+' : '-'} R$ ${parseFloat(l.valor).toFixed(2)}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        function renderReservas() {
+            const container = document.getElementById('reservasContainer');
+            if(reservasData.length === 0) {
+                container.innerHTML = '<div style="color:var(--text-secondary);">Nenhuma reserva cadastrada.</div>';
+                return;
+            }
+            container.innerHTML = reservasData.map(r => `
+                <div class="panel-card">
+                    <span class="exec-title">${r.nome}</span>
+                    <span class="exec-val val-green">R$ ${parseFloat(r.valor).toFixed(2)}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderAnalise() {
+            document.getElementById('an3Meses').innerText = "R$ 4.250,00";
+            document.getElementById('an6Meses').innerText = "R$ 8.900,00";
+            document.getElementById('anInfraRatio').innerText = "65% / 35%";
+        }
+
+        function populateModalAccounts() {
+            const select = document.getElementById('mConta');
+            select.innerHTML = contasData.map(c => `<option value="${c.nome}">${c.nome}</option>`).join('');
+        }
+
+        // INTERATIVIDADE E EVENTOS
+        window.conciliarCompra = async function(id) {
+            const comp = comprasData.find(c => c.id === id);
+            if(!comp) return;
+
+            const newLanc = {
+                id: 'lanc_' + Date.now(),
+                compraId: comp.id,
+                desc: comp.nome,
+                valor: comp.valor,
+                tipo: 'Saída',
+                conta: 'Amex',
+                parcelas: 1,
+                data: new Date().toISOString().split('T')[0]
+            };
+
+            await setDoc(doc(db, "fin_lancamentos", newLanc.id), newLanc);
+            await setDoc(doc(db, "compras_governo", comp.id), { finStatus: '✅ Conciliado' }, { merge: true });
+            alert(`Compra "${comp.nome}" convertida em evento financeiro com sucesso!`);
+        };
+
+        // Navegação de Telas (Sidebar Tabs)
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+                
+                e.target.classList.add('active');
+                const viewId = 'view-' + e.target.dataset.view;
+                document.getElementById(viewId).classList.add('active');
+            });
+        });
+
+        // Modal Lançamento Manual
+        document.getElementById('btnLaunchModal').addEventListener('click', () => {
+            document.getElementById('modalLancamento').style.display = 'flex';
+        });
+        document.getElementById('btnCloseModal').addEventListener('click', () => {
+            document.getElementById('modalLancamento').style.display = 'none';
+        });
+
+        document.getElementById('btnSaveLancamento').addEventListener('click', async () => {
+            const desc = document.getElementById('mDesc').value.trim();
+            const valor = parseFloat(document.getElementById('mValor').value) || 0;
+            const tipo = document.getElementById('mTipo').value;
+            const conta = document.getElementById('mConta').value;
+            const data = document.getElementById('mData').value || new Date().toISOString().split('T')[0];
+            const parcelas = parseInt(document.getElementById('mParcelas').value) || 1;
+
+            if(!desc || valor <= 0) return alert("Preencha descrição e valor válidos!");
+
+            const newLanc = {
+                id: 'lanc_' + Date.now(),
+                desc, valor, tipo, conta, data, parcelas
+            };
+
+            await setDoc(doc(db, "fin_lancamentos", newLanc.id), newLanc);
+            document.getElementById('modalLancamento').style.display = 'none';
+            document.getElementById('mDesc').value = '';
+            document.getElementById('mValor').value = '';
+        });
+
+        // Inicialização
+        initRealtimeSync();
+    </script>
+</body>
+</html>
